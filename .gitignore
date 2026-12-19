@@ -1,0 +1,29 @@
+# Java / Maven
+backend/target/
+backend/*.log
+
+# Node / Vue
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.log
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Secrets / local config
+.env
+.env.*
+*.local.yml
+backend/src/main/resources/application-local.yml
+
+# Office temp files
+~$*.doc
+~$*.docx
+
+# Keep placeholder dirs tracked
+!**/.gitkeep
