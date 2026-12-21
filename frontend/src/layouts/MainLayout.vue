@@ -27,8 +27,19 @@
         </div>
         <div class="header-right">
           <el-tag type="info" effect="plain" class="role-tag">{{ userStore.roleLabel }}</el-tag>
-          <span class="user-name">{{ userStore.name || userStore.username || '未命名用户' }}</span>
-          <el-button size="small" type="danger" plain @click="handleLogout">退出登录</el-button>
+          <AiAssistant />
+          <el-dropdown trigger="hover" @command="handleCommand">
+            <span class="user-name">
+              {{ userStore.name || userStore.username || '未命名用户' }}
+              <i class="user-caret"></i>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="account">账号管理</el-dropdown-item>
+                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </el-header>
       <el-main class="layout-main">
@@ -43,6 +54,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
+import AiAssistant from '@/components/AiAssistant.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,16 +63,22 @@ const userStore = useUserStore()
 // 按角色动态显示侧边栏菜单（与契约第 7 节一致）
 const menuConfig = {
   STUDENT: [
-    { path: '/student/courses', label: '选课与我的课程' },
+    { path: '/home', label: '个人中心' },
+    { path: '/student/courses', label: '我的课程' },
+    { path: '/student/schedule', label: '我的课表' },
     { path: '/student/transcript', label: '我的成绩单' },
     { path: '/student/warning', label: '我的预警' }
   ],
   TEACHER: [
+    { path: '/home', label: '个人中心' },
     { path: '/teacher/courses', label: '我的课程' },
+    { path: '/teacher/schedule', label: '我的课表' },
     { path: '/teacher/grade', label: '成绩录入' },
-    { path: '/teacher/ranking', label: '课程排名' }
+    { path: '/teacher/ranking', label: '课程排名' },
+    { path: '/teacher/roster', label: '所教课程花名册' }
   ],
   ADMIN: [
+    { path: '/home', label: '个人中心' },
     { path: '/admin/students', label: '学生管理' },
     { path: '/admin/courses', label: '课程管理' },
     { path: '/admin/stat', label: '统计与预警' }
@@ -70,6 +88,14 @@ const menuConfig = {
 const menus = computed(() => menuConfig[userStore.role] || [])
 const activeMenu = computed(() => route.path)
 const currentTitle = computed(() => route.meta.title || '工作台')
+
+function handleCommand(command) {
+  if (command === 'account') {
+    router.push('/account')
+  } else if (command === 'logout') {
+    handleLogout()
+  }
+}
 
 async function handleLogout() {
   try {
@@ -136,6 +162,17 @@ async function handleLogout() {
 .user-name {
   color: #303133;
   font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.user-caret {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid #909399;
 }
 .role-tag {
   margin-right: 4px;

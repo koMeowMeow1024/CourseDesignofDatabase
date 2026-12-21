@@ -19,6 +19,13 @@ mybatis-plus:
     db-config:
       id-type: auto
 
+# AI 助手密钥只从环境变量读，不写进仓库
+ai:
+  openai-key: ${OPENAI_API_KEY:}
+  deepseek-key: ${DEEPSEEK_API_KEY:}
+  dashscope-key: ${DASHSCOPE_API_KEY:}
+  gemini-key: ${GEMINI_API_KEY:}
+
 # JWT 配置（演示用，生产应通过环境变量覆盖）
 app:
   jwt:

@@ -13,10 +13,10 @@
       <div class="login-right">
         <el-card class="login-card" shadow="never">
           <h2 class="login-title">账号登录</h2>
-          <p class="login-desc">请输入用户名和密码登录系统</p>
+          <p class="login-desc">支持用户名、学生学号或教师工号登录</p>
           <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @keyup.enter="handleSubmit">
-            <el-form-item label="用户名" prop="username">
-              <el-input v-model.trim="form.username" placeholder="请输入用户名" clearable />
+            <el-form-item label="用户名 / 学号 / 工号" prop="username">
+              <el-input v-model.trim="form.username" placeholder="请输入用户名、学号或工号" clearable />
             </el-form-item>
             <el-form-item label="密码" prop="password">
               <el-input v-model="form.password" type="password" placeholder="请输入密码" show-password clearable />
@@ -27,7 +27,7 @@
               </el-button>
             </el-form-item>
           </el-form>
-          <div class="login-tip">提示：演示账号由后端 seed 数据提供（如 admin/teacher/student）。</div>
+          <div class="login-tip">提示：可用用户名（admin、student01、teacher01），也可用种子数据里的学生学号或教师工号（如 T2025001）登录，密码均为 123456。</div>
         </el-card>
       </div>
     </div>
@@ -52,7 +52,7 @@ const form = reactive({
 })
 
 const rules = {
-  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  username: [{ required: true, message: '请输入用户名、学号或工号', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
 
@@ -64,23 +64,14 @@ async function handleSubmit() {
     const data = await userStore.login({ ...form })
     ElMessage.success(`登录成功，欢迎 ${data.name || form.username}`)
     const redirect = route.query.redirect
-    const home = roleHome(data.role)
-    // 只允许跳转到本站内路径
-    const target = typeof redirect === 'string' && redirect.startsWith('/') ? redirect : home
+    // 只允许跳转到本站内路径；默认落到系统首页
+    const target = typeof redirect === 'string' && redirect.startsWith('/') ? redirect : userStore.homePath
     router.replace(target)
   } finally {
     loading.value = false
   }
 }
 
-function roleHome(role) {
-  const map = {
-    STUDENT: '/student/courses',
-    TEACHER: '/teacher/courses',
-    ADMIN: '/admin/students'
-  }
-  return map[role] || '/login'
-}
 </script>
 
 <style scoped>
@@ -89,7 +80,11 @@ function roleHome(role) {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #2f6fed 0%, #5aa2f8 50%, #eaf3ff 100%);
+  background-color: #c5d7ea;
+  background-image: url('../assets/login-campus.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
   padding: 24px;
 }
 .login-panel {

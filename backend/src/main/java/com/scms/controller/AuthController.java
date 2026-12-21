@@ -1,6 +1,7 @@
 package com.scms.controller;
 
 import com.scms.common.Result;
+import com.scms.dto.ChangePasswordRequest;
 import com.scms.dto.LoginRequest;
 import com.scms.dto.LoginResponse;
 import com.scms.dto.UserInfoResponse;
@@ -35,5 +36,12 @@ public class AuthController {
     public Result<UserInfoResponse> me() {
         LoginUser current = SecurityUtils.getCurrentUser();
         return Result.ok(authService.me(current));
+    }
+
+    @PostMapping("/change-password")
+    public Result<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
+        LoginUser current = SecurityUtils.getCurrentUser();
+        authService.changePassword(current, req);
+        return Result.ok();
     }
 }

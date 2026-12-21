@@ -4,6 +4,7 @@ import request from './request'
 export const login = (data) => request.post('/auth/login', data)
 export const logout = () => request.post('/auth/logout')
 export const getMe = () => request.get('/auth/me')
+export const changePassword = (data) => request.post('/auth/change-password', data)
 
 // 基础数据（管理员维护；查询全角色可用）
 export const listDepartments = () => request.get('/basic/departments')
@@ -38,6 +39,43 @@ export const enrollCourse = (data) => request.post('/enrollment/enroll', data)
 export const dropCourse = (data) => request.post('/enrollment/drop', data)
 export const getMyEnrollments = (params) => request.get('/enrollment/my', { params })
 export const getAvailableCourses = (params) => request.get('/enrollment/available', { params })
+
+// 我的课表（学生/教师）
+export const getMySchedule = (params) => request.get('/schedule/my', { params })
+
+// 教师端所教课程花名册
+export const getRoster = (params) => request.get('/teacher/roster', { params })
+
+// 下载 PDF。成功时浏览器直接保存文件；业务错误（仍是 JSON）抛出带中文说明的异常。
+export async function downloadPdf(path, params, fallbackName) {
+  const response = await request.get(path, { params, responseType: 'blob' })
+  const blob = response && response.data instanceof Blob ? response.data : response
+  const headers = (response && response.headers) || {}
+  const ctype = String(headers['content-type'] || blob.type || '')
+  if (ctype.includes('json') || ctype.includes('text/')) {
+    let message = '导出失败'
+    try {
+      const data = JSON.parse(await blob.text())
+      message = data.message || message
+    } catch {
+      // 保持默认说明
+    }
+    const err = new Error(message)
+    err.exportMessage = true
+    throw err
+  }
+  const dispo = String(headers['content-disposition'] || '')
+  const star = dispo.match(/filename\*=UTF-8''([^;]+)/i)
+  const filename = star ? decodeURIComponent(star[1]) : fallbackName
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
 
 // 成绩
 export const recordGrade = (data) => request.post('/grade/record', data)

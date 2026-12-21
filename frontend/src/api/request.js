@@ -49,6 +49,10 @@ request.interceptors.request.use(
 // 响应拦截器：统一处理业务 code 与 HTTP 错误
 request.interceptors.response.use(
   (response) => {
+    // 下载 PDF 时保留响应头，方便拿到文件名
+    if (response.config && response.config.responseType === 'blob') {
+      return response
+    }
     const res = response.data
     // 兼容后端直接返回非标准体的情况
     if (res && typeof res === 'object' && Object.prototype.hasOwnProperty.call(res, 'code')) {

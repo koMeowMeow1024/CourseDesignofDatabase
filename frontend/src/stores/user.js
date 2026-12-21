@@ -8,7 +8,8 @@ export const useUserStore = defineStore('user', {
     role: localStorage.getItem('role') || '',
     userId: localStorage.getItem('userId') || '',
     name: localStorage.getItem('name') || '',
-    username: localStorage.getItem('username') || ''
+    username: localStorage.getItem('username') || '',
+    bizNo: localStorage.getItem('bizNo') || ''
   }),
   getters: {
     isLoggedIn: (state) => !!state.token,
@@ -16,14 +17,8 @@ export const useUserStore = defineStore('user', {
       const map = { STUDENT: '学生', TEACHER: '教师', ADMIN: '管理员' }
       return map[state.role] || state.role || '未登录'
     },
-    homePath: (state) => {
-      const map = {
-        STUDENT: '/student/courses',
-        TEACHER: '/teacher/courses',
-        ADMIN: '/admin/students'
-      }
-      return map[state.role] || '/login'
-    }
+    // 三种角色登录后的统一落地页都是首页
+    homePath: () => '/home'
   },
   actions: {
     setSession(payload) {
@@ -32,11 +27,13 @@ export const useUserStore = defineStore('user', {
       this.userId = payload.userId != null ? String(payload.userId) : ''
       this.name = payload.name || ''
       this.username = payload.username || ''
+      this.bizNo = payload.bizNo || ''
       localStorage.setItem('token', this.token)
       localStorage.setItem('role', this.role)
       localStorage.setItem('userId', this.userId)
       localStorage.setItem('name', this.name)
       localStorage.setItem('username', this.username)
+      localStorage.setItem('bizNo', this.bizNo)
     },
     clearSession() {
       this.token = ''
@@ -44,11 +41,13 @@ export const useUserStore = defineStore('user', {
       this.userId = ''
       this.name = ''
       this.username = ''
+      this.bizNo = ''
       localStorage.removeItem('token')
       localStorage.removeItem('role')
       localStorage.removeItem('userId')
       localStorage.removeItem('name')
       localStorage.removeItem('username')
+      localStorage.removeItem('bizNo')
     },
     async login(form) {
       const res = await loginApi(form)
@@ -75,7 +74,8 @@ export const useUserStore = defineStore('user', {
           role: data.role || this.role,
           userId: bizId,
           name: data.name || this.name,
-          username: data.username || this.username
+          username: data.username || this.username,
+          bizNo: data.bizNo || this.bizNo
         })
         return data
       } catch (e) {
