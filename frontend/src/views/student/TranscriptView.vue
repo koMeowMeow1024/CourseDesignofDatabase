@@ -50,7 +50,7 @@ async function loadData() {
   try {
     const params = {}
     if (filters.semester) params.semester = filters.semester
-    // 管理员可传 studentId；学生端后端按当前登录用户识别，传不传都兼容
+    // 管理员可上传 studentId；学生端后端按当前登录用户识别
     if (userStore.role === 'STUDENT' && userStore.userId) params.studentId = userStore.userId
     const res = await getTranscript(params)
     rows.value = res.data || []

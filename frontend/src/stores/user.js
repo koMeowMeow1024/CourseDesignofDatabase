@@ -17,7 +17,7 @@ export const useUserStore = defineStore('user', {
       const map = { STUDENT: '学生', TEACHER: '教师', ADMIN: '管理员' }
       return map[state.role] || state.role || '未登录'
     },
-    // 三种角色登录后的统一落地页都是首页
+    // 三种身份登录后统一落地页为首页
     homePath: () => '/home'
   },
   actions: {

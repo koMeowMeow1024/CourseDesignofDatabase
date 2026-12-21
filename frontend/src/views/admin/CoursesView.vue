@@ -224,7 +224,7 @@ async function submitForm() {
   saving.value = true
   try {
     const payload = { ...form }
-    // 空的先修课程ID不传或传 null
+    // 若先修课程ID为空，则不传或设置为null
     if (!payload.prereqCourseId) payload.prereqCourseId = null
     if (isEdit.value) {
       await updateCourse(editingId.value, payload)

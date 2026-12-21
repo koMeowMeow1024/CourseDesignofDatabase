@@ -3,7 +3,7 @@
     <div class="page-card">
       <h2 class="page-title">我的预警</h2>
       <div class="hint-box">
-        学业预警由系统根据成绩与不及格学分等规则生成。以下展示与你相关的预警记录（以后端 /api/stat/warnings 返回为准）。
+        学业预警由系统根据成绩与不及格学分等规则生成。以下为与你相关的预警记录（以后端 /api/stat/warnings 返回为准）。
       </div>
       <div class="toolbar">
         <el-button type="primary" @click="loadData" :loading="loading">刷新</el-button>
@@ -56,7 +56,7 @@ function levelType(level) {
 async function loadData() {
   loading.value = true
   try {
-    // 学生端传自己的 userId 作为 studentId 过滤（若后端支持）；后端也可能按 token 自动过滤
+    // 学生端传自己的 userId 作为 studentId 过滤；后端也可能按 token 自动过滤
     const params = {}
     if (userStore.role === 'STUDENT' && userStore.userId) params.studentId = userStore.userId
     const res = await getWarnings(params)

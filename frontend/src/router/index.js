@@ -8,9 +8,9 @@ const routes = [
     component: () => import('@/layouts/MainLayout.vue'),
     children: [
       { path: '', redirect: '/home' },
-      // 首页（三种角色共用）
+      // 首页/个人中心
       { path: 'home', name: 'Home', component: () => import('@/views/HomeView.vue'), meta: { title: '个人中心' } },
-      // 账号管理（三种角色共用，右上角姓名下拉进入）
+      // 账号管理
       { path: 'account', name: 'Account', component: () => import('@/views/AccountView.vue'), meta: { title: '账号管理' } },
       // 学生端
       { path: 'student/courses', name: 'StudentCourses', component: () => import('@/views/student/CoursesView.vue'), meta: { roles: ['STUDENT'], title: '选课与我的课程' } },
@@ -39,7 +39,7 @@ const router = createRouter({
   routes
 })
 
-// 路由守卫：未登录跳登录；角色不符跳 403（或首页）
+// 路由守卫：未登录跳登录；角色不符跳 403或首页
 router.beforeEach((to) => {
   const userStore = useUserStore()
   const isPublic = to.meta.public

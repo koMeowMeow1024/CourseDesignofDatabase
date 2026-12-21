@@ -34,7 +34,7 @@
         </el-table-column>
       </el-table>
       <div class="muted" style="margin-top: 12px;">
-        说明：教师端“我的课程”按当前登录教师过滤，只显示本人所授课程。
+        PS：教师端“我的课程”按当前登录教师过滤，只显示本人所授课程。
       </div>
     </div>
   </div>

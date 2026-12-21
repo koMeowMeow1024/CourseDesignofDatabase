@@ -2,7 +2,6 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 
-// Vite 配置：/api 代理到本地后端（Spring Boot 默认 8080）
 export default defineConfig({
   plugins: [vue()],
   resolve: {
