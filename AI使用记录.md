@@ -5,7 +5,11 @@
 | 序号 | 使用环节 | AI 工具名称 | 提示词/需求要点（摘要） | AI 输出 | 采纳情况 | 人工验证与修改说明 | 成员 |
 |---:|---|---|---|---|---|---|---|
 | 1 | 文档/分工计划 | workbuddy(deepseek-V4.1-flash) | 根据课题四任务书，为小组制定分工与10天进度计划，需预留新成员加入位置 | 生成了按4角色分工的进度安排草稿（含阶段计划、任务清单、交付物） | 部分采纳 | 组长按任务书角色与实际人员情况核对，调整了队友任务分配与时间安排，确认后写入 docs 文档 | 陈乐涵（组长） |
-| 2 |  |  |  |  |  |  |  |
+| 2 | 后端核心编码 |deepseek  |基于 Spring Boot 学生选课系统（com.scms），生成统一响应 Result、分页 PageResult、业务异常 BizException、全局异常处理 GlobalExceptionHandler，以及 MyBatis-Plus 分页和 JWT 安全配置。  |生成 
+Result
+/
+PageResult
+ 工厂方法、BizException 错误码封装、400/401/403/500 全局异常处理与日志、MySQL 分页拦截器、无状态 SecurityFilterChain 及 JSON 鉴权异常响应。  | 部分采纳 |核对包名与返回码（成功为 0）；确认异常详情仅写服务端日志、不暴露给前端；补全登录/错误路径放行与 JwtAuthenticationFilter 注入；启动 ScmsApplication 验证分页和鉴权，并排查 scripts/stat.bat 终端报错。  | 张景辉 |
 | 3 |  |  |  |  |  |  |  |
 | 4 |  |  |  |  |  |  |  |
 | 5 |  |  |  |  |  |  |  |
