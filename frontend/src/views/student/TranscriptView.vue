@@ -14,22 +14,41 @@
         <el-table-column type="index" label="序号" width="70" />
         <el-table-column prop="courseName" label="课程名称" min-width="180" />
         <el-table-column prop="courseCode" label="课程代码" width="140" />
-        <el-table-column prop="credit" label="学分" width="90" />
-        <el-table-column prop="semester" label="学期" width="140" />
-        <el-table-column prop="score" label="成绩" width="100">
+        <el-table-column prop="credit" label="学分" width="80" />
+        <el-table-column prop="semester" label="学期" width="130" />
+        <el-table-column label="平时/期末" width="110">
+          <template #default="{ row }">
+            <span class="muted">{{ formatParts(row) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="结算规则" width="110">
+          <template #default="{ row }">
+            <span class="muted">{{ formatRule(row) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="score" label="最终成绩" width="100">
           <template #default="{ row }">
             <span :class="scoreClass(row.score)">{{ row.score ?? '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="gradePoint" label="绩点" width="90">
+        <el-table-column prop="gradePoint" label="绩点" width="80">
           <template #default="{ row }">
-            {{ row.gradePoint ?? calcGpa(row.score) }}
+            <span>{{ gradePoint(row.score) }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="examType" label="考试类型" width="120">
-          <template #default="{ row }">{{ row.examType || '-' }}</template>
+        <el-table-column prop="examType" label="类型" width="90">
+          <template #default="{ row }">
+            <span>{{ row.examType || '-' }}</span>
+          </template>
         </el-table-column>
-        <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="result" label="结果" width="90">
+          <template #default="{ row }">
+            <el-tag v-if="row.score !== null && row.score !== undefined" :type="Number(row.score) >= 60 ? 'success' : 'danger'" size="small">
+              {{ Number(row.score) >= 60 ? '通过' : '不及格' }}
+            </el-tag>
+            <el-tag v-else type="info" size="small">未录入</el-tag>
+          </template>
+        </el-table-column>
       </el-table>
     </div>
   </div>
@@ -84,6 +103,18 @@ function calcGpa(score) {
 function scoreClass(score) {
   if (score === null || score === undefined || score === '') return ''
   return Number(score) < 60 ? 'score-fail' : 'score-pass'
+}
+
+function formatParts(row) {
+  if (row.usualScore == null && row.finalScore == null) return '-'
+  const u = row.usualScore == null ? '-' : row.usualScore
+  const f = row.finalScore == null ? '-' : row.finalScore
+  return `${u} / ${f}`
+}
+
+function formatRule(row) {
+  if (row.usualWeight == null || row.finalWeight == null) return '30 / 70'
+  return `${row.usualWeight} / ${row.finalWeight}`
 }
 
 function summaryMethod({ columns, data }) {

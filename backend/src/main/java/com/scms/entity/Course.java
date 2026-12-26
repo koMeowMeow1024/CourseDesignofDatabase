@@ -20,5 +20,7 @@ public class Course {
     private Integer weekday;
     private Integer startSlot;
     private Integer endSlot;
+    private Integer usualWeight;
+    private Integer finalWeight;
     private String status; // 开课/停开
 }

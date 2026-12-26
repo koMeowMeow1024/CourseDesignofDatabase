@@ -41,4 +41,14 @@ public class EnrollmentController {
     public Result<List<Map<String, Object>>> available(@RequestParam String semester) {
         return Result.ok(enrollmentService.availableCourses(semester));
     }
+
+    @GetMapping("/semesters")
+    public Result<List<String>> semesters() {
+        return Result.ok(enrollmentService.listSemesters());
+    }
+
+    @GetMapping("/credit-stats")
+    public Result<Map<String, Object>> creditStats(@RequestParam(required = false) String semester) {
+        return Result.ok(enrollmentService.creditStats(semester));
+    }
 }

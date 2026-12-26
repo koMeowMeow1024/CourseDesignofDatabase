@@ -141,10 +141,14 @@ BEGIN
 END$$
 
 -- 成绩录入 + 同步刷新学业预警
+-- exam_type='总评'时：按课程权重由平时/期末计算最终成绩（默认 30/70）
+-- exam_type='平时'/'期末'时：保存分项并自动重算最终成绩（两项齐全时）
+-- exam_type='补考'/'重修'时：直接记为最终成绩
 CREATE PROCEDURE sp_record_grade(
   IN  p_enrollment_id BIGINT,
-  IN  p_score DECIMAL(5,2),
-  IN  p_exam_type ENUM('平时','期末','补考','重修'),
+  IN  p_usual_score DECIMAL(5,2),
+  IN  p_final_score DECIMAL(5,2),
+  IN  p_exam_type VARCHAR(10),
   IN  p_teacher_id INT,
   OUT p_code INT,
   OUT p_msg  VARCHAR(255)
@@ -152,27 +156,118 @@ CREATE PROCEDURE sp_record_grade(
 BEGIN
   DECLARE v_student_id INT;
   DECLARE v_semester VARCHAR(16);
+  DECLARE v_course_id INT;
+  DECLARE v_usual_weight INT DEFAULT 30;
+  DECLARE v_final_weight INT DEFAULT 70;
+  DECLARE v_old_usual DECIMAL(5,2);
+  DECLARE v_old_final DECIMAL(5,2);
+  DECLARE v_old_exam_type VARCHAR(10);
+  DECLARE v_usual DECIMAL(5,2);
+  DECLARE v_final DECIMAL(5,2);
+  DECLARE v_score DECIMAL(5,2);
+  DECLARE v_type VARCHAR(10);
+
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
     SET p_code = 900; SET p_msg = '系统异常，已回滚';
   END;
   START TRANSACTION;
-  SELECT student_id, semester INTO v_student_id, v_semester
-    FROM enrollment WHERE enrollment_id = p_enrollment_id AND status = '已选';
+
+  SELECT e.student_id, e.semester, e.course_id, c.usual_weight, c.final_weight
+    INTO v_student_id, v_semester, v_course_id, v_usual_weight, v_final_weight
+    FROM enrollment e JOIN course c ON e.course_id = c.course_id
+   WHERE e.enrollment_id = p_enrollment_id AND e.status = '已选';
+
   IF v_student_id IS NULL THEN
-    SET p_code = 404; SET p_msg = '选课记录无效';
-  ELSEIF p_score < 0 OR p_score > 100 THEN
-    SET p_code = 400; SET p_msg = '分数须在0-100';
+    SET p_code = 404; SET p_msg = '选课记录无效'; ROLLBACK;
+  ELSEIF p_exam_type NOT IN ('平时','期末','补考','重修','总评') THEN
+    SET p_code = 400; SET p_msg = 'examType不合法'; ROLLBACK;
+  ELSEIF (p_usual_score IS NOT NULL AND (p_usual_score < 0 OR p_usual_score > 100))
+      OR (p_final_score IS NOT NULL AND (p_final_score < 0 OR p_final_score > 100)) THEN
+    SET p_code = 400; SET p_msg = '分数须在0-100'; ROLLBACK;
   ELSE
-    INSERT INTO grade(enrollment_id, score, exam_type, teacher_id)
-      VALUES (p_enrollment_id, p_score, p_exam_type, p_teacher_id)
-      ON DUPLICATE KEY UPDATE score = VALUES(score), exam_type = VALUES(exam_type),
-                             exam_time = NOW(), teacher_id = VALUES(teacher_id);
-    CALL sp_refresh_warning(v_student_id, v_semester);
-    SET p_code = 0; SET p_msg = '成绩录入成功';
+    SELECT usual_score, final_score, exam_type INTO v_old_usual, v_old_final, v_old_exam_type
+      FROM grade WHERE enrollment_id = p_enrollment_id;
+
+    SET v_usual = COALESCE(p_usual_score, v_old_usual);
+    SET v_final = COALESCE(p_final_score, v_old_final);
+    SET v_type = p_exam_type;
+
+    IF p_exam_type = '补考' OR p_exam_type = '重修' THEN
+      SET v_score = COALESCE(p_final_score, p_usual_score);
+      IF v_score IS NULL THEN
+        SET p_code = 400; SET p_msg = '补考/重修成绩不能为空'; ROLLBACK;
+      ELSE
+        SET v_usual = NULL;
+        SET v_final = NULL;
+        INSERT INTO grade(enrollment_id, usual_score, final_score, score, exam_type, teacher_id)
+          VALUES (p_enrollment_id, v_usual, v_final, v_score, v_type, p_teacher_id)
+          ON DUPLICATE KEY UPDATE usual_score = VALUES(usual_score), final_score = VALUES(final_score),
+                                 score = VALUES(score), exam_type = VALUES(exam_type),
+                                 exam_time = NOW(), teacher_id = VALUES(teacher_id);
+        CALL sp_refresh_warning(v_student_id, v_semester);
+        SET p_code = 0; SET p_msg = '成绩录入成功'; COMMIT;
+      END IF;
+    ELSEIF p_exam_type = '平时' THEN
+      SET v_usual = p_usual_score;
+      IF v_usual IS NULL THEN
+        SET p_code = 400; SET p_msg = '平时成绩不能为空'; ROLLBACK;
+      ELSE
+        IF v_final IS NOT NULL THEN
+          SET v_score = ROUND(v_usual * v_usual_weight / 100 + v_final * v_final_weight / 100, 2);
+          SET v_type = '总评';
+        ELSE
+          SET v_score = v_usual;
+          SET v_type = '平时';
+        END IF;
+        INSERT INTO grade(enrollment_id, usual_score, final_score, score, exam_type, teacher_id)
+          VALUES (p_enrollment_id, v_usual, v_final, v_score, v_type, p_teacher_id)
+          ON DUPLICATE KEY UPDATE usual_score = VALUES(usual_score), final_score = VALUES(final_score),
+                                 score = VALUES(score), exam_type = VALUES(exam_type),
+                                 exam_time = NOW(), teacher_id = VALUES(teacher_id);
+        CALL sp_refresh_warning(v_student_id, v_semester);
+        SET p_code = 0; SET p_msg = '成绩录入成功'; COMMIT;
+      END IF;
+    ELSEIF p_exam_type = '期末' THEN
+      SET v_final = p_final_score;
+      IF v_final IS NULL THEN
+        SET p_code = 400; SET p_msg = '期末成绩不能为空'; ROLLBACK;
+      ELSE
+        IF v_usual IS NOT NULL THEN
+          SET v_score = ROUND(v_usual * v_usual_weight / 100 + v_final * v_final_weight / 100, 2);
+          SET v_type = '总评';
+        ELSE
+          SET v_score = v_final;
+          SET v_type = '期末';
+        END IF;
+        INSERT INTO grade(enrollment_id, usual_score, final_score, score, exam_type, teacher_id)
+          VALUES (p_enrollment_id, v_usual, v_final, v_score, v_type, p_teacher_id)
+          ON DUPLICATE KEY UPDATE usual_score = VALUES(usual_score), final_score = VALUES(final_score),
+                                 score = VALUES(score), exam_type = VALUES(exam_type),
+                                 exam_time = NOW(), teacher_id = VALUES(teacher_id);
+        CALL sp_refresh_warning(v_student_id, v_semester);
+        SET p_code = 0; SET p_msg = '成绩录入成功'; COMMIT;
+      END IF;
+    ELSE
+      -- 总评：两项都要有
+      IF p_usual_score IS NULL OR p_final_score IS NULL THEN
+        SET p_code = 400; SET p_msg = '总评需同时提供平时成绩和期末成绩'; ROLLBACK;
+      ELSE
+        SET v_usual = p_usual_score;
+        SET v_final = p_final_score;
+        SET v_score = ROUND(v_usual * v_usual_weight / 100 + v_final * v_final_weight / 100, 2);
+        SET v_type = '总评';
+        INSERT INTO grade(enrollment_id, usual_score, final_score, score, exam_type, teacher_id)
+          VALUES (p_enrollment_id, v_usual, v_final, v_score, v_type, p_teacher_id)
+          ON DUPLICATE KEY UPDATE usual_score = VALUES(usual_score), final_score = VALUES(final_score),
+                                 score = VALUES(score), exam_type = VALUES(exam_type),
+                                 exam_time = NOW(), teacher_id = VALUES(teacher_id);
+        CALL sp_refresh_warning(v_student_id, v_semester);
+        SET p_code = 0; SET p_msg = '成绩录入成功'; COMMIT;
+      END IF;
+    END IF;
   END IF;
-  COMMIT;
 END$$
 
 -- 刷新学业预警：统计该生本学期不及格学分，阈值10为黄色、20为红色

@@ -192,4 +192,13 @@ public class BasicController {
         basicService.deleteCourse(target);
         return Result.ok();
     }
+
+    @PutMapping({"/courses/{id}/weights", "/courses/weights"})
+    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    public Result<Course> updateCourseWeights(@PathVariable(required = false) Integer id, @RequestBody java.util.Map<String, Object> body) {
+        Integer courseId = id != null ? id : (body.get("courseId") == null ? null : Integer.valueOf(String.valueOf(body.get("courseId"))));
+        Integer usualWeight = body.get("usualWeight") == null ? null : Integer.valueOf(String.valueOf(body.get("usualWeight")));
+        Integer finalWeight = body.get("finalWeight") == null ? null : Integer.valueOf(String.valueOf(body.get("finalWeight")));
+        return Result.ok(basicService.updateCourseWeights(courseId, usualWeight, finalWeight));
+    }
 }

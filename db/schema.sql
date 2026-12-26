@@ -77,10 +77,13 @@ CREATE TABLE course (
   weekday          TINYINT NULL COMMENT '1-7',
   start_slot       TINYINT NULL COMMENT '开始节次',
   end_slot         TINYINT NULL COMMENT '结束节次',
+  usual_weight     TINYINT NOT NULL DEFAULT 30 COMMENT '平时成绩权重%',
+  final_weight     TINYINT NOT NULL DEFAULT 70 COMMENT '期末成绩权重%',
   status           ENUM('开课','停开') NOT NULL DEFAULT '开课',
   CONSTRAINT chk_credit   CHECK (credit > 0),
   CONSTRAINT chk_capacity CHECK (capacity > 0),
   CONSTRAINT chk_enrolled CHECK (enrolled_count >= 0 AND enrolled_count <= capacity),
+  CONSTRAINT chk_weight   CHECK (usual_weight >= 0 AND final_weight >= 0 AND usual_weight + final_weight = 100),
   CONSTRAINT fk_course_teacher FOREIGN KEY (teacher_id) REFERENCES teacher(teacher_id),
   CONSTRAINT fk_course_prereq  FOREIGN KEY (prereq_course_id) REFERENCES course(course_id)
 ) ENGINE=InnoDB COMMENT='课程';
@@ -103,12 +106,16 @@ CREATE TABLE enrollment (
 CREATE TABLE grade (
   grade_id      BIGINT AUTO_INCREMENT PRIMARY KEY,
   enrollment_id BIGINT NOT NULL,
-  score         DECIMAL(5,2) NOT NULL,
-  exam_type     ENUM('平时','期末','补考','重修') NOT NULL DEFAULT '期末',
+  usual_score   DECIMAL(5,2) NULL COMMENT '平时成绩',
+  final_score   DECIMAL(5,2) NULL COMMENT '期末成绩',
+  score         DECIMAL(5,2) NOT NULL COMMENT '最终成绩',
+  exam_type     ENUM('平时','期末','总评','补考','重修') NOT NULL DEFAULT '期末',
   exam_time     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   teacher_id    INT NOT NULL,
   UNIQUE KEY uk_grade_enroll (enrollment_id),
   CONSTRAINT chk_score CHECK (score >= 0 AND score <= 100),
+  CONSTRAINT chk_usual_score CHECK (usual_score IS NULL OR (usual_score >= 0 AND usual_score <= 100)),
+  CONSTRAINT chk_final_score CHECK (final_score IS NULL OR (final_score >= 0 AND final_score <= 100)),
   CONSTRAINT fk_grade_enroll  FOREIGN KEY (enrollment_id) REFERENCES enrollment(enrollment_id),
   CONSTRAINT fk_grade_teacher FOREIGN KEY (teacher_id)    REFERENCES teacher(teacher_id)
 ) ENGINE=InnoDB COMMENT='成绩';

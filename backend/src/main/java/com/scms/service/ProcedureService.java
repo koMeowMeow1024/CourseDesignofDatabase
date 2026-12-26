@@ -56,17 +56,18 @@ public class ProcedureService {
         });
     }
 
-    public ProcResult recordGrade(long enrollmentId, BigDecimal score, String examType, int teacherId) {
+    public ProcResult recordGrade(long enrollmentId, BigDecimal usualScore, BigDecimal finalScore, String examType, int teacherId) {
         return jdbcTemplate.execute((Connection con) -> {
-            try (CallableStatement cs = con.prepareCall("{call sp_record_grade(?,?,?,?,?,?)}")) {
+            try (CallableStatement cs = con.prepareCall("{call sp_record_grade(?,?,?,?,?,?,?)}")) {
                 cs.setLong(1, enrollmentId);
-                cs.setBigDecimal(2, score);
-                cs.setString(3, examType);
-                cs.setInt(4, teacherId);
-                cs.registerOutParameter(5, Types.INTEGER);
-                cs.registerOutParameter(6, Types.VARCHAR);
+                if (usualScore == null) cs.setNull(2, Types.DECIMAL); else cs.setBigDecimal(2, usualScore);
+                if (finalScore == null) cs.setNull(3, Types.DECIMAL); else cs.setBigDecimal(3, finalScore);
+                cs.setString(4, examType);
+                cs.setInt(5, teacherId);
+                cs.registerOutParameter(6, Types.INTEGER);
+                cs.registerOutParameter(7, Types.VARCHAR);
                 cs.execute();
-                return new ProcResult(cs.getInt(5), cs.getString(6));
+                return new ProcResult(cs.getInt(6), cs.getString(7));
             }
         });
     }

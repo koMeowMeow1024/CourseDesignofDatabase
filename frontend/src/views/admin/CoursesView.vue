@@ -20,6 +20,9 @@
         <el-table-column prop="capacity" label="容量" width="70" />
         <el-table-column prop="teacherId" label="教师ID" width="90" />
         <el-table-column prop="teacherName" label="教师" width="100" />
+        <el-table-column label="平时/期末%" width="110">
+          <template #default="{ row }">{{ row.usualWeight ?? 30 }} / {{ row.finalWeight ?? 70 }}</template>
+        </el-table-column>
         <el-table-column label="上课时间" min-width="150">
           <template #default="{ row }">{{ formatSchedule(row) }}</template>
         </el-table-column>
@@ -83,6 +86,17 @@
               <el-input-number v-model="form.capacity" :min="1" :max="1000" :step="1" class="full-width" controls-position="right" />
             </el-form-item>
           </el-col>
+          <el-col :span="12">
+            <el-form-item label="平时权重%" prop="usualWeight">
+              <el-input-number v-model="form.usualWeight" :min="0" :max="100" :step="5" class="full-width" controls-position="right" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="期末权重%" prop="finalWeight">
+              <el-input-number v-model="form.finalWeight" :min="0" :max="100" :step="5" class="full-width" controls-position="right" />
+            </el-form-item>
+          </el-col>
+
           <el-col :span="12">
             <el-form-item label="授课教师ID" prop="teacherId">
               <el-input-number v-model="form.teacherId" :min="1" :step="1" class="full-width" controls-position="right" />
@@ -155,6 +169,8 @@ const defaultForm = () => ({
   weekday: null,
   startSlot: null,
   endSlot: null,
+  usualWeight: 30,
+  finalWeight: 70,
   status: '开课'
 })
 const form = reactive(defaultForm())
@@ -213,6 +229,8 @@ function openEdit(row) {
     weekday: row.weekday ?? null,
     startSlot: row.startSlot ?? null,
     endSlot: row.endSlot ?? null,
+    usualWeight: row.usualWeight ?? 30,
+    finalWeight: row.finalWeight ?? 70,
     status: row.status || '开课'
   })
   dialogVisible.value = true

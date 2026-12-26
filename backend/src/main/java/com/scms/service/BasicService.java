@@ -225,6 +225,16 @@ public class BasicService {
         }
         if (c.getCredit().signum() <= 0) throw BizException.of(400, "学分必须大于0");
         if (c.getCapacity() <= 0) throw BizException.of(400, "容量必须大于0");
+        // 成绩结算规则：默认平时30% + 期末70%
+        if (c.getUsualWeight() == null && c.getFinalWeight() == null) {
+            c.setUsualWeight(30);
+            c.setFinalWeight(70);
+        } else if (c.getUsualWeight() == null || c.getFinalWeight() == null) {
+            throw BizException.of(400, "平时权重和期末权重需同时填写");
+        }
+        if (c.getUsualWeight() < 0 || c.getFinalWeight() < 0 || c.getUsualWeight() + c.getFinalWeight() != 100) {
+            throw BizException.of(400, "平时权重与期末权重之和必须为100");
+        }
         // 前后端值域统一：数据库 ENUM 为 开课/停开、男/女、在读/毕业/休学；
         // 前端若传了英文枚举（OPEN/CLOSED/M/F/ACTIVE）在这里归一化，避免落库报错
         c.setStatus(normalizeCourseStatus(c.getStatus()));
@@ -277,16 +287,36 @@ public class BasicService {
         return s;
     }
 
-    public void deleteCourse(Integer id) {
+        public void deleteCourse(Integer id) {
         requireCourse(id);
         // 有选课记录则拒绝
-        // 使用 enrollmentMapper 通过注入在 controller 层不方便，这里简单查
-        // 为保持简单，我们允许 DB 外键报错并映射为 400
         try {
             courseMapper.deleteById(id);
         } catch (Exception e) {
             throw BizException.of(400, "该课程已有选课记录，无法删除");
         }
+    }
+
+    public Course updateCourseWeights(Integer courseId, Integer usualWeight, Integer finalWeight) {
+        if (courseId == null) throw BizException.of(400, "courseId不能为空");
+        if (usualWeight == null || finalWeight == null) throw BizException.of(400, "请填写平时和期末权重");
+        if (usualWeight < 0 || finalWeight < 0 || usualWeight + finalWeight != 100) {
+            throw BizException.of(400, "平时权重与期末权重之和必须为100");
+        }
+        Course existing = requireCourse(courseId);
+        // 教师只能改自己课程
+        if (com.scms.security.SecurityUtils.isTeacher()) {
+            Integer refId = com.scms.security.SecurityUtils.getRefId();
+            if (refId == null || !refId.equals(existing.getTeacherId())) {
+                throw BizException.of(403, "无权限");
+            }
+        } else if (!com.scms.security.SecurityUtils.isAdmin()) {
+            throw BizException.of(403, "无权限");
+        }
+        existing.setUsualWeight(usualWeight);
+        existing.setFinalWeight(finalWeight);
+        courseMapper.updateById(existing);
+        return courseMapper.selectById(courseId);
     }
 
     // ---------- 存在性校验 ----------

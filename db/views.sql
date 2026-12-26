@@ -74,6 +74,10 @@ SELECT
     WHEN g.score IS NULL THEN NULL
     ELSE 0.0
   END                                               AS grade_point,
+  g.usual_score                                     AS usual_score,
+  g.final_score                                     AS final_score,
+  c.usual_weight                                    AS usual_weight,
+  c.final_weight                                    AS final_weight,
   g.exam_type                                       AS exam_type,
   g.exam_time                                       AS exam_time,
   t.name                                            AS teacher_name

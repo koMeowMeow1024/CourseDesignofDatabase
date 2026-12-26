@@ -127,4 +127,88 @@ public class EnrollmentService {
                 """;
         return jdbcTemplate.queryForList(sql, semester.trim(), studentId, semester.trim(), studentId);
     }
+
+    public List<String> listSemesters() {
+        if (!SecurityUtils.isStudent()) {
+            throw BizException.of(403, "无权限");
+        }
+        String sql = "SELECT DISTINCT semester FROM course ORDER BY semester DESC";
+        return jdbcTemplate.queryForList(sql, String.class);
+    }
+
+    public Map<String, Object> creditStats(String semester) {
+        if (!SecurityUtils.isStudent()) {
+            throw BizException.of(403, "无权限");
+        }
+        Integer studentId = SecurityUtils.getRefId();
+        if (studentId == null) throw BizException.of(403, "无权限");
+
+        StringBuilder sql = new StringBuilder(
+                "SELECT c.credit, g.score " +
+                "FROM enrollment e " +
+                "JOIN course c ON e.course_id = c.course_id " +
+                "LEFT JOIN grade g ON g.enrollment_id = e.enrollment_id " +
+                "WHERE e.student_id = ? AND e.status = '已选'");
+        List<Map<String, Object>> rows;
+        if (semester != null && !semester.isBlank()) {
+            sql.append(" AND e.semester = ?");
+            rows = jdbcTemplate.queryForList(sql.toString(), studentId, semester.trim());
+        } else {
+            rows = jdbcTemplate.queryForList(sql.toString(), studentId);
+        }
+
+        java.math.BigDecimal selected = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal earned = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal failed = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal pending = java.math.BigDecimal.ZERO;
+        double gpaSum = 0.0;
+        double gpaCredit = 0.0;
+        int gradedCount = 0;
+        for (Map<String, Object> r : rows) {
+            java.math.BigDecimal credit = r.get("credit") == null
+                    ? java.math.BigDecimal.ZERO
+                    : new java.math.BigDecimal(r.get("credit").toString());
+            selected = selected.add(credit);
+            Object scoreObj = r.get("score");
+            if (scoreObj == null) {
+                pending = pending.add(credit);
+            } else {
+                double score = Double.parseDouble(scoreObj.toString());
+                gradedCount++;
+                double gp = calcGradePoint(score);
+                gpaSum += gp * credit.doubleValue();
+                gpaCredit += credit.doubleValue();
+                if (score >= 60) {
+                    earned = earned.add(credit);
+                } else {
+                    failed = failed.add(credit);
+                }
+            }
+        }
+        double gpa = gpaCredit > 0 ? Math.round((gpaSum / gpaCredit) * 100.0) / 100.0 : 0.0;
+
+        Map<String, Object> result = new java.util.HashMap<>();
+        result.put("selectedCredits", selected);
+        result.put("earnedCredits", earned);
+        result.put("failedCredits", failed);
+        result.put("pendingCredits", pending);
+        result.put("courseCount", rows.size());
+        result.put("gradedCount", gradedCount);
+        result.put("gpa", gpa);
+        result.put("semester", (semester == null || semester.isBlank()) ? "all" : semester.trim());
+        return result;
+    }
+
+    private double calcGradePoint(double score) {
+        if (score >= 90) return 4.0;
+        if (score >= 85) return 3.7;
+        if (score >= 82) return 3.3;
+        if (score >= 78) return 3.0;
+        if (score >= 75) return 2.7;
+        if (score >= 72) return 2.3;
+        if (score >= 68) return 2.0;
+        if (score >= 64) return 1.5;
+        if (score >= 60) return 1.0;
+        return 0.0;
+    }
 }

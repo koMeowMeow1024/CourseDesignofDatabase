@@ -25,7 +25,7 @@ public class GradeService {
     private final StudentMapper studentMapper;
     private final JdbcTemplate jdbcTemplate;
 
-    private static final Set<String> EXAM_TYPES = Set.of("平时", "期末", "补考", "重修");
+    private static final Set<String> EXAM_TYPES = Set.of("平时", "期末", "补考", "重修", "总评");
 
     public GradeService(ProcedureService procedureService, EnrollmentMapper enrollmentMapper,
                         CourseMapper courseMapper, StudentMapper studentMapper, JdbcTemplate jdbcTemplate) {
@@ -43,6 +43,19 @@ public class GradeService {
         if (!EXAM_TYPES.contains(req.getExamType())) {
             throw BizException.of(400, "examType不合法");
         }
+        if ("总评".equals(req.getExamType())) {
+            if (req.getUsualScore() == null || req.getFinalScore() == null) {
+                throw BizException.of(400, "总评需同时填写平时成绩和期末成绩");
+            }
+        } else if ("平时".equals(req.getExamType())) {
+            if (req.getUsualScore() == null) throw BizException.of(400, "请填写平时成绩");
+        } else if ("期末".equals(req.getExamType())) {
+            if (req.getFinalScore() == null) throw BizException.of(400, "请填写期末成绩");
+        } else {
+            if (req.getUsualScore() == null && req.getFinalScore() == null) {
+                throw BizException.of(400, "请填写成绩");
+            }
+        }
         Enrollment e = enrollmentMapper.selectById(req.getEnrollmentId());
         if (e == null || !"已选".equals(e.getStatus())) {
             throw BizException.of(404, "选课记录无效");
@@ -55,16 +68,14 @@ public class GradeService {
         if (SecurityUtils.isTeacher()) {
             Integer refId = SecurityUtils.getRefId();
             if (refId == null || !refId.equals(course.getTeacherId())) {
-                // 不是自己所教课程
                 throw BizException.of(403, "无权限");
             }
             teacherId = refId;
         } else {
-            // ADMIN：使用课程的授课教师作为成绩记录教师
             teacherId = course.getTeacherId();
         }
         ProcedureService.ProcResult r = procedureService.recordGrade(
-                req.getEnrollmentId(), req.getScore(), req.getExamType(), teacherId);
+                req.getEnrollmentId(), req.getUsualScore(), req.getFinalScore(), req.getExamType(), teacherId);
         procedureService.assertOk(r);
     }
 
@@ -95,8 +106,12 @@ public class GradeService {
                        c.course_name AS courseName,
                        c.credit,
                        e.semester,
+                       g.usual_score AS usualScore,
+                       g.final_score AS finalScore,
                        g.score,
                        g.exam_type AS examType,
+                       c.usual_weight AS usualWeight,
+                       c.final_weight AS finalWeight,
                        CASE WHEN g.score IS NULL THEN '未录入'
                             WHEN g.score >= 60 THEN '通过' ELSE '不及格' END AS result
                 FROM enrollment e
@@ -182,14 +197,15 @@ public class GradeService {
                 : "JOIN grade g ON g.enrollment_id = e.enrollment_id";
         StringBuilder sql = new StringBuilder("SELECT e.enrollment_id AS enrollmentId, "
                 + "s.student_no AS studentNo, s.name AS studentName, ci.class_name AS className, "
-                + "c.course_name AS courseName, e.semester, g.score, g.exam_type AS examType, "
+                + "c.course_name AS courseName, e.semester, g.usual_score AS usualScore, g.final_score AS finalScore, "
+                + "g.score, g.exam_type AS examType, c.usual_weight AS usualWeight, c.final_weight AS finalWeight, "
                 + "RANK() OVER (ORDER BY g.score DESC) AS ranking "
                 + "FROM enrollment e "
                 + "JOIN student s ON e.student_id = s.student_id "
                 + "JOIN class_info ci ON ci.class_id = s.class_id "
                 + "JOIN course c ON e.course_id = c.course_id "
                 + gradeJoin + " "
-                + "WHERE e.course_id = ? AND e.status = '已选'");
+                + "WHERE e.course_id = ? AND e.status = '已选' ");
         if (semester != null && !semester.isBlank()) {
             sql.append(" AND e.semester = ?");
             sql.append(" ORDER BY (g.score IS NULL), g.score DESC, s.student_no");

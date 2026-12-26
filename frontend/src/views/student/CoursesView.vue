@@ -3,10 +3,36 @@
     <div class="page-card">
       <h2 class="page-title">选课与我的课程</h2>
       <div class="hint-box">
-        当前学期：
-        <el-input v-model="semester" style="width: 180px; margin: 0 8px" placeholder="如 2025-2026-2" />
+        学期：
+        <el-select v-model="semester" style="width: 200px; margin: 0 8px" placeholder="选择学期" @change="loadAll">
+          <el-option v-for="s in semesterOptions" :key="s" :label="s" :value="s" />
+        </el-select>
         <el-button type="primary" @click="loadAll" :loading="loading">刷新数据</el-button>
         <span class="muted" style="margin-left: 8px;">说明：选课/退课会调用后端事务接口，容量、先修、冲突等限制以后端校验为准。</span>
+      </div>
+
+      <div class="credit-stats">
+        <div class="credit-card">
+          <div class="label">当前学期已选学分</div>
+          <div class="value">{{ creditStats.selectedCredits ?? '-' }}</div>
+        </div>
+        <div class="credit-card">
+          <div class="label">已获学分（及格）</div>
+          <div class="value success">{{ creditStats.earnedCredits ?? '-' }}</div>
+        </div>
+        <div class="credit-card">
+          <div class="label">待出分学分</div>
+          <div class="value pending">{{ creditStats.pendingCredits ?? '-' }}</div>
+        </div>
+        <div class="credit-card">
+          <div class="label">不及格学分</div>
+          <div class="value danger">{{ creditStats.failedCredits ?? '-' }}</div>
+        </div>
+        <div class="credit-card">
+          <div class="label">平均绩点（GPA）</div>
+          <div class="value">{{ creditStats.gpa ?? '-' }}</div>
+          <div class="sub">按已出分课程计算</div>
+        </div>
       </div>
 
       <el-tabs v-model="activeTab">
@@ -92,14 +118,16 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getAvailableCourses, getMyEnrollments, enrollCourse, dropCourse } from '@/api'
+import { getAvailableCourses, getMyEnrollments, enrollCourse, dropCourse, getEnrollmentSemesters, getCreditStats } from '@/api'
 
 const semester = ref('2025-2026-1')
+const semesterOptions = ref(['2025-2026-1'])
 const activeTab = ref('available')
 const loading = ref(false)
 const keyword = ref('')
 const availableCourses = ref([])
 const myCourses = ref([])
+const creditStats = ref({})
 const actionLoadingId = ref(null)
 const dropLoadingId = ref(null)
 
@@ -122,10 +150,24 @@ function statusTagType(status) {
   return map[status] || 'info'
 }
 function canDrop(row) {
-  // 后端 status 取值为 已选 / 已退（与数据库 ENUM 一致）
   if (row.status && row.status !== '已选') return false
   if (row.score !== null && row.score !== undefined && row.score !== '') return false
   return true
+}
+
+async function loadSemesters() {
+  try {
+    const res = await getEnrollmentSemesters()
+    const list = res.data || []
+    if (list.length > 0) {
+      semesterOptions.value = list
+      if (!list.includes(semester.value)) {
+        semester.value = list[0]
+      }
+    }
+  } catch {
+    // 保留默认学期
+  }
 }
 
 async function loadAvailable() {
@@ -136,10 +178,14 @@ async function loadMine() {
   const res = await getMyEnrollments({ semester: semester.value })
   myCourses.value = res.data || []
 }
+async function loadStats() {
+  const res = await getCreditStats({ semester: semester.value })
+  creditStats.value = res.data || {}
+}
 async function loadAll() {
   loading.value = true
   try {
-    await Promise.all([loadAvailable(), loadMine()])
+    await Promise.all([loadAvailable(), loadMine(), loadStats()])
   } finally {
     loading.value = false
   }
@@ -186,5 +232,41 @@ async function handleDrop(row) {
   }
 }
 
-onMounted(loadAll)
+onMounted(async () => {
+  await loadSemesters()
+  await loadAll()
+})
 </script>
+
+<style scoped>
+.credit-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.credit-card {
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: #fafcff;
+}
+.credit-card .label {
+  font-size: 13px;
+  color: var(--app-muted);
+}
+.credit-card .value {
+  margin-top: 6px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--app-text);
+}
+.credit-card .value.success { color: #67c23a; }
+.credit-card .value.pending { color: #e6a23c; }
+.credit-card .value.danger { color: #f56c6c; }
+.credit-card .sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--app-muted);
+}
+</style>

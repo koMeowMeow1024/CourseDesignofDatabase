@@ -33,12 +33,15 @@ export const deleteStudent = (id) => request.delete(`/basic/students/${id}`)
 export const createCourse = (data) => request.post('/basic/courses', data)
 export const updateCourse = (id, data) => request.put(`/basic/courses/${id}`, data)
 export const deleteCourse = (id) => request.delete(`/basic/courses/${id}`)
+export const updateCourseWeights = (id, data) => request.put(`/basic/courses/${id}/weights`, data)
 
 // 选课（学生）
 export const enrollCourse = (data) => request.post('/enrollment/enroll', data)
 export const dropCourse = (data) => request.post('/enrollment/drop', data)
 export const getMyEnrollments = (params) => request.get('/enrollment/my', { params })
 export const getAvailableCourses = (params) => request.get('/enrollment/available', { params })
+export const getEnrollmentSemesters = () => request.get('/enrollment/semesters')
+export const getCreditStats = (params) => request.get('/enrollment/credit-stats', { params })
 
 // 我的课表（学生/教师）
 export const getMySchedule = (params) => request.get('/schedule/my', { params })
